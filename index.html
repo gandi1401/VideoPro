@@ -1,0 +1,1101 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10101b">
+<meta name="description" content="VideoPro - Editor video online gratis. Edit video, tambahkan teks, filter dan musik langsung dari browser.">
+<title>VideoPro - Online Video Editor</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#10101b;color:#fff;
+  font-family:Arial,sans-serif;
+  min-height:100vh
+}
+header{
+  height:60px;background:#191927;
+  border-bottom:1px solid #303044;
+  display:flex;align-items:center;
+  justify-content:space-between;padding:0 16px
+}
+.logo{font-size:22px;font-weight:bold;color:#a78bfa}
+.logo span{color:white}
+.header-btn{
+  background:#7955ed;color:white;
+  border:0;padding:10px 16px;
+  border-radius:8px;font-weight:bold
+}
+main{padding:14px;max-width:1300px;margin:auto}
+.toolbar{
+  display:flex;gap:8px;overflow-x:auto;
+  padding:10px 0 16px
+}
+.tool{
+  background:#202033;border:1px solid #393950;
+  color:white;padding:11px 15px;
+  border-radius:8px;white-space:nowrap
+}
+.tool.active{background:#7955ed}
+.editor{
+  display:grid;
+  grid-template-columns: minmax(0,1fr) 280px;
+  gap:14px
+}
+.panel{
+  background:#191927;
+  border:1px solid #303044;
+  border-radius:12px;padding:14px;
+  min-width:0
+}
+.panel-title{
+  font-size:14px;color:#c4b5fd;
+  margin-bottom:12px;font-weight:bold
+}
+.preview{
+  background:#08080e;
+  border-radius:9px;
+  min-height:250px;
+  display:flex;align-items:center;
+  justify-content:center;position:relative;
+  overflow:hidden
+}
+#video{
+  display:none;max-width:100%;
+  max-height:430px;object-fit:contain
+}
+#placeholder{text-align:center;color:#888;padding:20px}
+#placeholder .big{font-size:42px;margin-bottom:12px}
+#textOverlay{
+  position:absolute;top:20%;left:50%;
+  transform:translateX(-50%);
+  font-size:25px;font-weight:bold;
+  color:white;text-shadow:2px 2px 5px black;
+  text-align:center;width:90%;
+  pointer-events:none;display:none;
+  overflow-wrap:anywhere
+}
+.controls{
+  display:flex;align-items:center;
+  gap:10px;margin-top:12px;flex-wrap:wrap
+}
+button,select,input{font:inherit}
+.action{
+  background:#29293e;color:white;
+  border:1px solid #41415b;
+  padding:9px 13px;border-radius:7px
+}
+input[type=range]{accent-color:#9475ff}
+#seek{flex:1;min-width:100px}
+.time{font-size:12px;color:#bbb}
+.sidebar{display:flex;flex-direction:column;gap:14px}
+.field{margin:12px 0}
+.field label{
+  display:block;color:#aaa;
+  font-size:12px;margin-bottom:7px
+}
+.field input[type=text],.field select{
+  width:100%;padding:11px;
+  background:#10101b;color:white;
+  border:1px solid #393950;border-radius:7px
+}
+.field input[type=range]{width:100%}
+.upload{
+  display:block;text-align:center;
+  background:#29233f;border:1px dashed #9475ff;
+  padding:15px;border-radius:9px;
+  color:#c4b5fd;cursor:pointer
+}
+.upload input{display:none}
+.timeline{margin-top:14px}
+.track{
+  background:#11111d;border-radius:7px;
+  padding:10px;margin-top:9px;
+  min-height:48px
+}
+.track-name{font-size:11px;color:#999;margin-bottom:7px}
+.clip{
+  background:#5540a1;border-radius:5px;
+  padding:10px;font-size:12px;
+  overflow:hidden;white-space:nowrap;
+  min-height:30px
+}
+.audio-clip{background:#146b62}
+.empty{color:#777;font-size:12px}
+.status{
+  color:#aaa;font-size:12px;
+  margin-top:12px;line-height:1.6
+}
+.footer{
+  text-align:center;padding:25px;
+  color:#777;font-size:12px
+}
+@media(max-width:760px){
+  .editor{grid-template-columns:1fr}
+  .preview{min-height:220px}
+  #video{max-height:350px}
+  .sidebar{display:grid;grid-template-columns:1fr}
+  header{padding:0 12px}
+  main{padding:10px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">Video<span>Pro</span></div>
+  <button class="header-btn" onclick="resetProject()">Proyek Baru</button>
+</header>
+
+<main>
+
+<div class="toolbar">
+  <button class="tool active" onclick="showPanel('media',this)">🎬 Media</button>
+  <button class="tool" onclick="showPanel('text',this)">🔤 Teks</button>
+  <button class="tool" onclick="showPanel('filter',this)">🎨 Filter</button>
+  <button class="tool" onclick="showPanel('audio',this)">🎵 Audio</button>
+  <button class="tool" onclick="showPanel('settings',this)">⚙️ Pengaturan</button>
+</div>
+
+<div class="editor">
+
+<section class="panel">
+  <div class="panel-title">PRATINJAU VIDEO</div>
+
+  <div class="preview" id="preview">
+    <div id="placeholder">
+      <div class="big">🎬</div>
+      <b>Selamat datang di VideoPro</b>
+      <p style="margin-top:8px;font-size:12px">
+        Masukkan video untuk mulai mengedit
+      </p>
+    </div>
+
+    <video id="video" playsinline></video>
+    <div id="textOverlay"></div>
+  </div>
+
+  <div class="controls">
+    <button class="action" onclick="togglePlay()" id="playBtn">▶ Putar</button>
+    <input type="range" id="seek" min="0" max="100" value="0">
+    <span class="time" id="clock">00:00 / 00:00</span>
+  </div>
+
+  <div class="timeline">
+    <div class="panel-title">TIMELINE EDITOR</div>
+
+    <div class="track">
+      <div class="track-name">🎬 VIDEO TRACK</div>
+      <div class="clip" id="videoClip">Belum ada video</div>
+    </div>
+
+    <div class="track">
+      <div class="track-name">🔤 TEXT TRACK</div>
+      <div class="clip" id="textClip" style="background:#7955a0">
+        Belum ada teks
+      </div>
+    </div>
+
+    <div class="track">
+      <div class="track-name">🎵 AUDIO TRACK</div>
+      <div class="clip audio-clip" id="audioClip">
+        Belum ada audio
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="status">
+    Status: Siap mengedit video.
+  </div>
+</section>
+
+<aside class="sidebar">
+
+<section class="panel" id="media">
+  <div class="panel-title">📁 IMPOR MEDIA</div>
+
+  <label class="upload">
+    ＋ Pilih Video
+    <input type="file" id="videoInput" accept="video/*">
+  </label>
+
+  <div class="status" id="videoInfo">
+    Belum ada video dipilih.
+  </div>
+</section>
+
+<section class="panel" id="text" style="display:none">
+  <div class="panel-title">🔤 EDIT TEKS</div>
+
+  <div class="field">
+    <label>Tulisan video</label>
+    <input type="text" id="textInput"
+      placeholder="Masukkan tulisan...">
+  </div>
+
+  <div class="field">
+    <label>Ukuran teks</label>
+    <input type="range" id="fontSize"
+      min="14" max="60" value="25">
+  </div>
+
+  <div class="field">
+    <label>Warna teks</label>
+    <input type="color" id="fontColor" value="#ffffff">
+  </div>
+
+  <div class="field">
+    <label>Posisi vertikal</label>
+    <input type="range" id="textPosition"
+      min="5" max="85" value="20">
+  </div>
+
+  <button class="action" onclick="clearText()">
+    Hapus teks
+  </button>
+</section>
+
+<section class="panel" id="filter" style="display:none">
+  <div class="panel-title">🎨 FILTER VIDEO</div>
+
+  <div class="field">
+    <label>Pilih filter</label>
+    <select id="filterSelect">
+      <option value="none">Normal</option>
+      <option value="grayscale(100%)">Hitam Putih</option>
+      <option value="sepia(100%)">Vintage</option>
+      <option value="contrast(140%)">Kontras</option>
+      <option value="saturate(180%)">Warna Cerah</option>
+      <option value="brightness(120%)">Terang</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label>Kecerahan</label>
+    <input type="range" id="brightness"
+      min="50" max="200" value="100">
+  </div>
+
+  <div class="field">
+    <label>Kontras</label>
+    <input type="range" id="contrast"
+      min="50" max="200" value="100">
+  </div>
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#10101b">
+<meta name="description" content="VideoPro - Editor video online gratis. Edit video, tambahkan teks, filter dan musik langsung dari browser.">
+<title>VideoPro - Online Video Editor</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#10101b;color:#fff;
+  font-family:Arial,sans-serif;
+  min-height:100vh
+}
+header{
+  height:60px;background:#191927;
+  border-bottom:1px solid #303044;
+  display:flex;align-items:center;
+  justify-content:space-between;padding:0 16px
+}
+.logo{font-size:22px;font-weight:bold;color:#a78bfa}
+.logo span{color:white}
+.header-btn{
+  background:#7955ed;color:white;
+  border:0;padding:10px 16px;
+  border-radius:8px;font-weight:bold
+}
+main{padding:14px;max-width:1300px;margin:auto}
+.toolbar{
+  display:flex;gap:8px;overflow-x:auto;
+  padding:10px 0 16px
+}
+.tool{
+  background:#202033;border:1px solid #393950;
+  color:white;padding:11px 15px;
+  border-radius:8px;white-space:nowrap
+}
+.tool.active{background:#7955ed}
+.editor{
+  display:grid;
+  grid-template-columns: minmax(0,1fr) 280px;
+  gap:14px
+}
+.panel{
+  background:#191927;
+  border:1px solid #303044;
+  border-radius:12px;padding:14px;
+  min-width:0
+}
+.panel-title{
+  font-size:14px;color:#c4b5fd;
+  margin-bottom:12px;font-weight:bold
+}
+.preview{
+  background:#08080e;
+  border-radius:9px;
+  min-height:250px;
+  display:flex;align-items:center;
+  justify-content:center;position:relative;
+  overflow:hidden
+}
+#video{
+  display:none;max-width:100%;
+  max-height:430px;object-fit:contain
+}
+#placeholder{text-align:center;color:#888;padding:20px}
+#placeholder .big{font-size:42px;margin-bottom:12px}
+#textOverlay{
+  position:absolute;top:20%;left:50%;
+  transform:translateX(-50%);
+  font-size:25px;font-weight:bold;
+  color:white;text-shadow:2px 2px 5px black;
+  text-align:center;width:90%;
+  pointer-events:none;display:none;
+  overflow-wrap:anywhere
+}
+.controls{
+  display:flex;align-items:center;
+  gap:10px;margin-top:12px;flex-wrap:wrap
+}
+button,select,input{font:inherit}
+.action{
+  background:#29293e;color:white;
+  border:1px solid #41415b;
+  padding:9px 13px;border-radius:7px
+}
+input[type=range]{accent-color:#9475ff}
+#seek{flex:1;min-width:100px}
+.time{font-size:12px;color:#bbb}
+.sidebar{display:flex;flex-direction:column;gap:14px}
+.field{margin:12px 0}
+.field label{
+  display:block;color:#aaa;
+  font-size:12px;margin-bottom:7px
+}
+.field input[type=text],.field select{
+  width:100%;padding:11px;
+  background:#10101b;color:white;
+  border:1px solid #393950;border-radius:7px
+}
+.field input[type=range]{width:100%}
+.upload{
+  display:block;text-align:center;
+  background:#29233f;border:1px dashed #9475ff;
+  padding:15px;border-radius:9px;
+  color:#c4b5fd;cursor:pointer
+}
+.upload input{display:none}
+.timeline{margin-top:14px}
+.track{
+  background:#11111d;border-radius:7px;
+  padding:10px;margin-top:9px;
+  min-height:48px
+}
+.track-name{font-size:11px;color:#999;margin-bottom:7px}
+.clip{
+  background:#5540a1;border-radius:5px;
+  padding:10px;font-size:12px;
+  overflow:hidden;white-space:nowrap;
+  min-height:30px
+}
+.audio-clip{background:#146b62}
+.empty{color:#777;font-size:12px}
+.status{
+  color:#aaa;font-size:12px;
+  margin-top:12px;line-height:1.6
+}
+.footer{
+  text-align:center;padding:25px;
+  color:#777;font-size:12px
+}
+@media(max-width:760px){
+  .editor{grid-template-columns:1fr}
+  .preview{min-height:220px}
+  #video{max-height:350px}
+  .sidebar{display:grid;grid-template-columns:1fr}
+  header{padding:0 12px}
+  main{padding:10px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">Video<span>Pro</span></div>
+  <button class="header-btn" onclick="resetProject()">Proyek Baru</button>
+</header>
+
+<main>
+
+<div class="toolbar">
+  <button class="tool active" onclick="showPanel('media',this)">🎬 Media</button>
+  <button class="tool" onclick="showPanel('text',this)">🔤 Teks</button>
+  <button class="tool" onclick="showPanel('filter',this)">🎨 Filter</button>
+  <button class="tool" onclick="showPanel('audio',this)">🎵 Audio</button>
+  <button class="tool" onclick="showPanel('settings',this)">⚙️ Pengaturan</button>
+</div>
+
+<div class="editor">
+
+<section class="panel">
+  <div class="panel-title">PRATINJAU VIDEO</div>
+
+  <div class="preview" id="preview">
+    <div id="placeholder">
+      <div class="big">🎬</div>
+      <b>Selamat datang di VideoPro</b>
+      <p style="margin-top:8px;font-size:12px">
+        Masukkan video untuk mulai mengedit
+      </p>
+    </div>
+
+    <video id="video" playsinline></video>
+    <div id="textOverlay"></div>
+  </div>
+
+  <div class="controls">
+    <button class="action" onclick="togglePlay()" id="playBtn">▶ Putar</button>
+    <input type="range" id="seek" min="0" max="100" value="0">
+    <span class="time" id="clock">00:00 / 00:00</span>
+  </div>
+
+  <div class="timeline">
+    <div class="panel-title">TIMELINE EDITOR</div>
+
+    <div class="track">
+      <div class="track-name">🎬 VIDEO TRACK</div>
+      <div class="clip" id="videoClip">Belum ada video</div>
+    </div>
+
+    <div class="track">
+      <div class="track-name">🔤 TEXT TRACK</div>
+      <div class="clip" id="textClip" style="background:#7955a0">
+        Belum ada teks
+      </div>
+    </div>
+
+    <div class="track">
+      <div class="track-name">🎵 AUDIO TRACK</div>
+      <div class="clip audio-clip" id="audioClip">
+        Belum ada audio
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="status">
+    Status: Siap mengedit video.
+  </div>
+</section>
+
+<aside class="sidebar">
+
+<section class="panel" id="media">
+  <div class="panel-title">📁 IMPOR MEDIA</div>
+
+  <label class="upload">
+    ＋ Pilih Video
+    <input type="file" id="videoInput" accept="video/*">
+  </label>
+
+  <div class="status" id="videoInfo">
+    Belum ada video dipilih.
+  </div>
+</section>
+
+<section class="panel" id="text" style="display:none">
+  <div class="panel-title">🔤 EDIT TEKS</div>
+
+  <div class="field">
+    <label>Tulisan video</label>
+    <input type="text" id="textInput"
+      placeholder="Masukkan tulisan...">
+  </div>
+
+  <div class="field">
+    <label>Ukuran teks</label>
+    <input type="range" id="fontSize"
+      min="14" max="60" value="25">
+  </div>
+
+  <div class="field">
+    <label>Warna teks</label>
+    <input type="color" id="fontColor" value="#ffffff">
+  </div>
+
+  <div class="field">
+    <label>Posisi vertikal</label>
+    <input type="range" id="textPosition"
+      min="5" max="85" value="20">
+  </div>
+
+  <button class="action" onclick="clearText()">
+    Hapus teks
+  </button>
+</section>
+
+<section class="panel" id="filter" style="display:none">
+  <div class="panel-title">🎨 FILTER VIDEO</div>
+
+  <div class="field">
+    <label>Pilih filter</label>
+    <select id="filterSelect">
+      <option value="none">Normal</option>
+      <option value="grayscale(100%)">Hitam Putih</option>
+      <option value="sepia(100%)">Vintage</option>
+      <option value="contrast(140%)">Kontras</option>
+      <option value="saturate(180%)">Warna Cerah</option>
+      <option value="brightness(120%)">Terang</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label>Kecerahan</label>
+    <input type="range" id="brightness"
+      min="50" max="200" value="100">
+  </div>
+
+  <div class="field">
+    <label>Kontras</label>
+    <input type="range" id="contrast"
+      min="50" max="200" value="100">
+  </div>
+</section>
+
+<section class="panel" id="audio" style="display:none">
+  <div class="panel-title">🎵 TAMBAHKAN MUSIK</div>
+
+  <label class="upload">
+    ＋ Pilih Audio
+    <input type="file" id="audioInput"
+      accept="audio/*">
+  </label>
+
+  <div class="status" id="audioInfo">
+    Belum ada audio.
+  </div>
+
+  <div class="field">
+    <label>Volume musik</label>
+    <input type="range" id="volume"
+      min="0" max="100" value="70">
+  </div>
+</section>
+
+<section class="panel" id="settings" style="display:none">
+  <div class="panel-title">⚙️ PENGATURAN VIDEO</div>
+
+  <div class="field">
+    <label>Rasio video</label>
+    <select id="ratio">
+      <option value="16/9">16:9 Landscape</option>
+      <option value="9/16">9:16 TikTok / Reels</option>
+      <option value="1/1">1:1 Kotak</option>
+      <option value="4/3">4:3</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label>Volume video asli</label>
+    <input type="range" id="videoVolume"
+      min="0" max="100" value="100">
+  </div>
+</section>
+
+</aside>
+</div>
+
+<div class="footer">
+  VideoPro Online Video Editor © 2026
+  <br>Editor video langsung dari browser.
+</div>
+
+</main>
+
+<audio id="audioPlayer"></audio>
+
+<script>
+const video = document.getElementById("video");
+const audio = document.getElementById("audioPlayer");
+const seek = document.getElementById("seek");
+const clock = document.getElementById("clock");
+const statusBox = document.getElementById("status");
+
+let videoURL = null;
+let audioURL = null;
+let isSeeking = false;
+
+function status(message){
+  statusBox.textContent = "Status: " + message;
+}
+
+function formatTime(seconds){
+  if(!Number.isFinite(seconds)) return "00:00";
+  const m = Math.floor(seconds/60);
+  const s = Math.floor(seconds%60);
+  return String(m).padStart(2,"0")+":"+
+         String(s).padStart(2,"0");
+}
+
+function showPanel(id,button){
+  document.querySelectorAll(".sidebar .panel")
+    .forEach(p=>p.style.display="none");
+
+  document.getElementById(id).style.display="block";
+
+  document.querySelectorAll(".tool")
+    .forEach(b=>b.classList.remove("active"));
+
+  button.classList.add("active");
+}
+
+document.getElementById("videoInput")
+.addEventListener("change",function(){
+  const file=this.files[0];
+  if(!file)return;
+
+  if(videoURL)URL.revokeObjectURL(videoURL);
+
+  video.pause();
+  videoURL=URL.createObjectURL(file);
+  video.src=videoURL;
+  video.style.display="block";
+
+  document.getElementById("placeholder")
+    .style.display="none";
+
+  document.getElementById("videoInfo").textContent=
+    file.name+" • "+(file.size/1024/1024).toFixed(2)+" MB";
+
+  document.getElementById("videoClip").textContent=
+    "🎬 "+file.name;
+
+  status("Video berhasil dimuat.");
+});
+
+video.addEventListener("loadedmetadata",()=>{
+  seek.max=video.duration;
+  clock.textContent=
+    formatTime(0)+" / "+formatTime(video.duration);
+  status("Video siap diedit.");
+});
+
+video.addEventListener("timeupdate",()=>{
+  if(!isSeeking)seek.value=video.currentTime;
+
+  clock.textContent=
+    formatTime(video.currentTime)+" / "+
+    formatTime(video.duration);
+});
+
+video.addEventListener("play",()=>{
+  document.getElementById("playBtn").textContent="⏸ Jeda";
+});
+
+video.addEventListener("pause",()=>{
+  document.getElementById("playBtn").textContent="▶ Putar";
+});
+
+video.addEventListener("ended",()=>{
+  video.currentTime=0;
+  audio.pause();
+});
+
+function togglePlay(){
+  if(!video.src){
+    status("Pilih video terlebih dahulu.");
+    return;
+  }
+
+  if(video.paused){
+    video.play();
+    if(audio.src){
+      audio.currentTime=video.currentTime;
+      audio.play().catch(()=>{});
+    }
+  }else{
+    video.pause();
+    audio.pause();
+  }
+}
+
+seek.addEventListener("input",()=>{
+  isSeeking=true;
+  if(video.duration){
+    video.currentTime=Number(seek.value);
+    if(audio.src)audio.currentTime=video.currentTime;
+  }
+});
+
+seek.addEventListener("change",()=>{
+  isSeeking=false;
+});
+
+document.getElementById("audioInput")
+.addEventListener("change",function(){
+  const file=this.files[0];
+  if(!file)return;
+
+  if(audioURL)URL.revokeObjectURL(audioURL);
+
+  audioURL=URL.createObjectURL(file);
+  audio.src=audioURL;
+
+  document.getElementById("audioInfo").textContent=
+    "Musik: "+file.name;
+
+  document.getElementById("audioClip").textContent=
+    "🎵 "+file.name;
+
+  status("Audio berhasil dimuat.");
+});
+
+audio.addEventListener("ended",()=>{
+  audio.currentTime=0;
+});
+
+document.getElementById("volume")
+.addEventListener("input",function(){
+  audio.volume=this.value/100;
+});
+
+document.getElementById("videoVolume")
+.addEventListener("input",function(){
+  video.volume=this.value/100;
+});
+
+const overlay=document.getElementById("textOverlay");
+
+document.getElementById("textInput")
+.addEventListener("input",function(){
+  overlay.textContent=this.value;
+  overlay.style.display=this.value?"block":"none";
+
+  document.getElementById("textClip").textContent=
+    this.value||"Belum ada teks";
+});
+
+document.getElementById("fontSize")
+.addEventListener("input",function(){
+  overlay.style.fontSize=this.value+"px";
+});
+
+document.getElementById("fontColor")
+.addEventListener("input",function(){
+  overlay.style.color=this.value;
+});
+
+document.getElementById("textPosition")
+.addEventListener("input",function(){
+  overlay.style.top=this.value+"%";
+});
+
+function clearText(){
+  document.getElementById("textInput").value="";
+  overlay.textContent="";
+  overlay.style.display="none";
+  document.getElementById("textClip").textContent=
+    "Belum ada teks";
+}
+
+function applyFilter(){
+  const filter=document.getElementById("filterSelect").value;
+  const bright=document.getElementById("brightness").value;
+  const contrast=document.getElementById("contrast").value;
+
+  video.style.filter=
+    filter+" brightness("+bright+"%) contrast("+contrast+"%)";
+}
+
+["filterSelect","brightness","contrast"].forEach(id=>{
+  document.getElementById(id)
+    .addEventListener("input",applyFilter);
+});
+
+document.getElementById("ratio")
+.addEventListener("change",function(){
+  document.getElementById("preview").style.aspectRatio=
+    this.value;
+});
+
+function resetProject(){
+  if(!confirm("Hapus proyek dan mulai dari awal?"))return;
+
+  video.pause();
+  audio.pause();
+
+  video.removeAttribute("src");
+  audio.removeAttribute("src");
+  video.load();
+  audio.load();
+
+  if(videoURL)URL.revokeObjectURL(videoURL);
+  if(audioURL)URL.revokeObjectURL(audioURL);
+
+  videoURL=null;
+  audioURL=null;
+
+  video.style.display="none";
+  video.style.filter="none";
+  document.getElementById("placeholder").style.display="block";
+
+  document.getElementById("videoInfo").textContent=
+    "Belum ada video dipilih.";
+
+  document.getElementById("audioInfo").textContent=
+    "Belum ada audio.";
+
+  document.getElementById("videoClip").textContent=
+    "Belum ada video";
+
+  document.getElementById("audioClip").textContent=
+    "Belum ada audio";
+
+  document.getElementById("textClip").textContent=
+    "Belum ada teks";
+
+  document.getElementById("textInput").value="";
+  document.getElementById("filterSelect").value="none";
+  document.getElementById("brightness").value=100;
+  document.getElementById("contrast").value=100;
+  document.getElementById("volume").value=70;
+  document.getElementById("videoVolume").value=100;
+  document.getElementById("ratio").value="16/9";
+  document.getElementById("preview").style.aspectRatio="16/9";
+
+  audio.volume=0.7;
+  video.volume=1;
+
+  clearText();
+  seek.value=0;
+  seek.max=100;
+  clock.textContent="00:00 / 00:00";
+  document.getElementById("playBtn").textContent="▶ Putar";
+
+  status("Proyek baru siap.");
+}
+</script>
+
+</body>
+</html>
+</section>
+
+<section class="panel" id="audio" style="display:none">
+  <div class="panel-title">🎵 TAMBAHKAN MUSIK</div>
+
+  <label class="upload">
+    ＋ Pilih Audio
+    <input type="file" id="audioInput"
+      accept="audio/*">
+  </label>
+
+  <div class="status" id="audioInfo">
+    Belum ada audio.
+  </div>
+
+  <div class="field">
+    <label>Volume musik</label>
+    <input type="range" id="volume"
+      min="0" max="100" value="70">
+  </div>
+</section>
+
+<section class="panel" id="settings" style="display:none">
+  <div class="panel-title">⚙️ PENGATURAN VIDEO</div>
+
+  <div class="field">
+    <label>Rasio video</label>
+    <select id="ratio">
+      <option value="16/9">16:9 Landscape</option>
+      <option value="9/16">9:16 TikTok / Reels</option>
+      <option value="1/1">1:1 Kotak</option>
+      <option value="4/3">4:3</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label>Volume video asli</label>
+    <input type="range" id="videoVolume"
+      min="0" max="100" value="100">
+  </div>
+</section>
+
+</aside>
+</div>
+
+<div class="footer">
+  VideoPro Online Video Editor © 2026
+  <br>Editor video langsung dari browser.
+</div>
+
+</main>
+
+<audio id="audioPlayer"></audio>
+
+<script>
+const video = document.getElementById("video");
+const audio = document.getElementById("audioPlayer");
+const seek = document.getElementById("seek");
+const clock = document.getElementById("clock");
+const statusBox = document.getElementById("status");
+
+let videoURL = null;
+let audioURL = null;
+let isSeeking = false;
+
+function status(message){
+  statusBox.textContent = "Status: " + message;
+}
+
+function formatTime(seconds){
+  if(!Number.isFinite(seconds)) return "00:00";
+  const m = Math.floor(seconds/60);
+  const s = Math.floor(seconds%60);
+  return String(m).padStart(2,"0")+":"+
+         String(s).padStart(2,"0");
+}
+
+function showPanel(id,button){
+  document.querySelectorAll(".sidebar .panel")
+    .forEach(p=>p.style.display="none");
+
+  document.getElementById(id).style.display="block";
+
+  document.querySelectorAll(".tool")
+    .forEach(b=>b.classList.remove("active"));
+
+  button.classList.add("active");
+}
+
+document.getElementById("videoInput")
+.addEventListener("change",function(){
+  const file=this.files[0];
+  if(!file)return;
+
+  if(videoURL)URL.revokeObjectURL(videoURL);
+
+  video.pause();
+  videoURL=URL.createObjectURL(file);
+  video.src=videoURL;
+  video.style.display="block";
+
+  document.getElementById("placeholder")
+    .style.display="none";
+
+  document.getElementById("videoInfo").textContent=
+    file.name+" • "+(file.size/1024/1024).toFixed(2)+" MB";
+ument.getElementById("videoClip").textContent=
+    "🎬 "+file.name;
+
+  status("Video berhasil dimuat.");
+});
+
+video.addEventListener("loadedmetadata",()=>{
+  seek.max=video.duration;
+  clock.textContent=
+    formatTime(0)+" / "+formatTime(video.duration);
+  status("Video siap diedit.");
+});
+
+video.addEventListener("timeupdate",()=>{
+  if(!isSeeking)seek.value=video.currentTime;
+
+  clock.textContent=
+    formatTime(video.currentTime)+" / "+
+    formatTime(video.duration);
+});
+
+video.addEventListener("play",()=>{
+  document.getElementById("playBtn").textContent="⏸ Jeda";
+});
+
+video.addEventListener("pause",()=>{
+  document.getElementById("playBtn").textContent="▶ Putar";
+});
+
+video.addEventListener("ended",()=>{
+  video.currentTime=0;
+  audio.pause();
+});
+
+function togglePlay(){
+  if(!video.src){
+    status("Pilih video terlebih dahulu.");
+    return;
+  }
+
+  if(video.paused){
+    video.play();
+    if(audio.src){
+      audio.currentTime=video.currentTime;
+      audio.play().catch(()=>{});
+    }
+  }else{
+    video.pause();
+    audio.pause();
+  }
+}
+
+seek.addEventListener("input",()=>{
+  isSeeking=true;
+  if(video.duration){
+    video.currentTime=Number(seek.value);
+    if(audio.src)audio.currentTime=video.currentTime;
+  }
+});
+
+seek.addEventListener("change",()=>{
+  isSeeking=false;
+});
+
+document.getElementById("audioInput")
+.addEventListener("change",function(){
+  const file=this.files[0];
+  if(!file)return;
+
+  if(audioURL)URL.revokeObjectURL(audioURL);
+
+  audioURL=URL.createObjectURL(file);
+  audio.src=audioURL;
+
+  document.getElementById("audioInfo").textContent=
+    "Musik: "+file.name;
+
+  document.getElementById("audioClip").textContent=
+    "🎵 "+file.name;
+
+  status("Audio berhasil dimuat.");
+});
+
+audio.addEventListener("ended",()=>{
+  audio.currentTime=0;
+});
+
+document.getElementById("volume")
+.addEventListener("input",function(){
+  audio.volume=this.value/100;
+});
+
+document.getElementById("videoVolume")
+.addEventListener("input",function(){
+  video.volume=this.value/100;
+});
+
+const overlay=document.getElementById("textOverlay");
+
+document.getElementById("textInput")
+.addEventListener("input",function(){
+  overlay.textContent=this.value;
+  overlay.style.display=this.value?"block":"none";
+
+  document.getElementById("textClip").textContent=
